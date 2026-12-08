@@ -481,8 +481,8 @@ class InferenceService:
     @classmethod
     def from_environment(cls) -> InferenceService:
         package_root = Path(__file__).resolve().parents[2]
-        model_path = Path(os.getenv("AE_MODEL_PATH", package_root / "artifacts" / "ae"))
-        threshold = float(os.getenv("ANOMALY_THRESHOLD", "0.3608"))
+        model_path = Path(os.getenv("AE_MODEL_PATH", package_root / "artifacts" / "ae" / "ztf"))
+        threshold = float(os.getenv("ANOMALY_THRESHOLD", "0.5929"))
         autoencoder = Autoencoder.load(model_path)
 
         return cls(autoencoder=autoencoder,threshold=threshold,slack_webhook_url=os.getenv("SLACK_WEBHOOK_URL"))
@@ -499,20 +499,17 @@ class InferenceService:
         is_anomaly = self.autoencoder.predict(X = model_input, threshold=self.threshold).iloc[0] 
 
         # anomaly score is a reconstruction error normalized value between 0 and 1, where higher values indicate more anomalous behavior
-        # RError Reference Q75 from candidate-normal training windows
-        normal_q75 = 0.025692
-
         # Logarithmic anomaly score between 0 and 1
         anomaly_score = (
-            np.log1p(reconstruction_error / normal_q75)
-            / (1 + np.log1p(reconstruction_error / normal_q75))
+            np.log1p(reconstruction_error / self.threshold)
+            / (1 + np.log1p(reconstruction_error / self.threshold))
         )
 
         # Severity
         if is_anomaly:
-            if anomaly_score < 0.55:
+            if anomaly_score < 0.50:
                 severity = "Low"
-            elif anomaly_score < 0.80:
+            elif anomaly_score < 0.70:
                 severity = "Medium"
             else:
                 severity = "High"
@@ -609,8 +606,8 @@ def create_app( service: InferenceService | None = None, api_token: str | None =
         yield
 
     application = FastAPI(
-        title="API Fink - Nginx Log Anomaly Detection API (Autoencoder)",
-        version="0.3.0",
+        title="API Fink - Nginx Log Anomaly Detection API (via Autoencoder)",
+        version="1.0.0",
         root_path=os.getenv("API_ROOT_PATH", ""),
         lifespan=lifespan,
     )
