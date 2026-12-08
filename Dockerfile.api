@@ -20,6 +20,8 @@ RUN python -m venv /venv && \
 # Runtime stage
 FROM python:3.13-slim AS runtime
 
+RUN apt-get update && apt-get upgrade -y && apt-get clean && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /fink_api_anomaly_detection
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
