@@ -1,74 +1,47 @@
 # Data
 
-The dataset consists of Nginx logs collected from the Fink API (ztf). The raw data is stored locally in `data/ztf/nginx_history_logs/`. It contains **42 compressed `.gz` files**: 14 files per category, with filename dates from **October 4 to October 17, 2026**.
+The ZTF dataset contains Nginx access, error, and geo logs. This inventory reflects the files currently present under `data/ztf/`; filename dates describe the log files and should not be used as a substitute for parsing event timestamps.
 
-The filenames are dated one day after the events they contain. Parsed event timestamps range from **October 3, 2026 at 00:00 UTC** to **October 17, 2026 at 00:00 UTC**. This covers 14 days, with six records in the final partial day. 
+> **The LSST dataset is not yet available**
 
 ## Data Privacy and Repository Policy
 
-The raw logs are excluded from git through the project`.gitignore` file and are not intended to be published on GitHub.Depending on their format and content, these logs contain sensitive information, including client IP addresses. Don't worry; the repository is designed to focus also on analysis data (via .ipynb notebooks), giving you a comprehensive view of the raw data. If data sharing is required in the future, an appropriate anonymization process and the necessary permissions must be established before publication.
+The raw logs are excluded from git through the project `.gitignore` file and are not intended to be published on GitHub. Depending on their format and content, these logs contain sensitive information, including client IP addresses. Notebooks can document analysis without publishing the raw logs. If data sharing is required in the future, an appropriate anonymization process and the necessary permissions must be established before publication.
 
 ---
 
 ## Dataset Structure
 
-The dataset `data/ztf/nginx_history_logs` is organized into three categories:
+Both `nginx_history_logs/` and `nginx_test_logs/` are organized into three categories:
 
-- `access-logs/`: HTTP full request logs recorded by Nginx.
+- `access-logs/`: HTTP full access request logs recorded by Nginx.
 - `error-logs/`: Nginx error logs.
 - `geo-logs/`: geographical ( user country) information associated with requests.
 
-Each category contains one compressed log file per filename date.
+Generic directory and filename structure (ex. ZTF Api):
 
-```
+```text
 data/
-└── nginx_history_logs
-    ├── access-logs
-    │   ├── access.log-20261004.gz
-    │   ├── access.log-20261005.gz
-    │   ├── access.log-20261006.gz
-    │   ├── access.log-20261007.gz
-    │   ├── access.log-20261008.gz
-    │   ├── access.log-20261009.gz
-    │   ├── access.log-20261010.gz
-    │   ├── access.log-20261011.gz
-    │   ├── access.log-20261012.gz
-    │   ├── access.log-20261013.gz
-    │   ├── access.log-20261014.gz
-    │   ├── access.log-20261015.gz
-    │   ├── access.log-20261016.gz
-    │   └── access.log-20261017.gz
-    ├── error-logs
-    │   ├── error.log-20261004.gz
-    │   ├── error.log-20261005.gz
-    │   ├── error.log-20261006.gz
-    │   ├── error.log-20261007.gz
-    │   ├── error.log-20261008.gz
-    │   ├── error.log-20261009.gz
-    │   ├── error.log-20261010.gz
-    │   ├── error.log-20261011.gz
-    │   ├── error.log-20261012.gz
-    │   ├── error.log-20261013.gz
-    │   ├── error.log-20261014.gz
-    │   ├── error.log-20261015.gz
-    │   ├── error.log-20261016.gz
-    │   └── error.log-20261017.gz
-    └── geo-logs
-        ├── geo.log-20261004.gz
-        ├── geo.log-20261005.gz
-        ├── geo.log-20261006.gz
-        ├── geo.log-20261007.gz
-        ├── geo.log-20261008.gz
-        ├── geo.log-20261009.gz
-        ├── geo.log-20261010.gz
-        ├── geo.log-20261011.gz
-        ├── geo.log-20261012.gz
-        ├── geo.log-20261013.gz
-        ├── geo.log-20261014.gz
-        ├── geo.log-20261015.gz
-        ├── geo.log-20261016.gz
-        └── geo.log-20261017.gz
+└── ztf/
+	├── nginx_history_logs/
+	│   ├── access-logs/access.log-YYYYMMDD.gz
+	│   ├── error-logs/error.log-YYYYMMDD.gz
+	│   └── geo-logs/geo.log-YYYYMMDD.gz
+	└── nginx_test_logs/
+		├── access-logs/access.log-YYYYMMDD.gz
+		├── error-logs/error.log-YYYYMMDD.gz
+		└── geo-logs/geo.log-YYYYMMDD.gz
 ```
+
+Each category has one compressed `.gz` file for every filename date listed below. The dates are aligned across access, error, and geo logs.
+
+| Directory | raw logs dates | Files per category | Total files |
+|---|---|---:|---:|
+| `nginx_history_logs/` | Oct 4-19, Oct 28-Nov 5, and Nov 28-Dec 4, 2026 | 32 | 96 |
+| `nginx_test_logs/` | Dec 5-6, 2026 | 2 | 6 |
+
+The history data has no log files dated **Oct 20-27** or **Nov 6-27, 2026**. These are collection gaps, not dates with zero traffic. The test data is stored separately and should not be added to the training set when it is being used for final evaluation.
+
 ---
 
 ## Potentially Useful Information
@@ -78,10 +51,10 @@ Depending on the actual log formats, the data provide information about:
 - Request volumes and traffic patterns.
 - HTTP status codes and error rates.
 - Request timestamps and temporal variations.
-- Client IP_addresse/country & client agent.
+- Client IP addresses, countries, and user agents.
 - Nginx errors and upstream communication failures.
 
-The exact fields, formats, and level of detail will be detailed during data exploration -- through jupyter notebook's.
+The access, geo, and error logs use different formats and timestamp representations. The preprocessing code parses each source separately; consult the data exploration notebooks for field-level analysis.
 
 ---
 
@@ -91,13 +64,12 @@ Flask application logs may be integrated in a later stage. Also, if needed, addi
 
 --- 
 
-##  Current Limitations
+## Current Limitations
 
-The initial dataset has limitation:
+The dataset has the following limitations:
 - **Unknown incident labels:** historical outage timestamps have not been established as part of the dataset.
-
 --- 
 
-# Note for Lsst 
+# Note for LSST
 
-We still collect data just like ztf (data/lsst/nginx_history_logs/)
+LSST logs will be collected later, separately under `data/lsst/nginx_history_logs/`; the counts and date ranges above describe ZTF only.
