@@ -16,4 +16,5 @@ In the notebooks in this folder, we aim to explore the data, perform analyses, d
 
 ## 02. Notebooks (Outage forecasting Problem)
 
-- [01 - Data Exploration, Feature Engineering](08_data_exploration_ft_engineering.ipynb): exploring existing system metrics history files and feature engineering. 
+- [01 - Data Exploration, Feature Engineering](08_data_exploration_ft_engineering.ipynb): exploring existing system metrics history files and feature engineering (combined metrics : Anomalies & sys_metrics).
+- [02 - Forecasting Dataset Feature Engineering](09_forecasting_dataset_features.ipynb): build and inspect one multivariate forecasting dataset from combined metrics, including lags and future values at forecast horizons.
