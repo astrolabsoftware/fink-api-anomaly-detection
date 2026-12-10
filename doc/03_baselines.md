@@ -263,7 +263,7 @@ The moving average baseline predicts future metric values using the arithmetic m
 For each  metric:
 
 
-$\hat{y}_{t+h} = \frac{1}{4}\sum_{i=0}^{3} y_{t-5i}$
+$\hat{y}_{t+h} = \frac{y_t + y_{t-5} + y_{t-10} + y_{t-15}}{4}, \quad h \in \{5,10,15\}$
 
 where:
 
