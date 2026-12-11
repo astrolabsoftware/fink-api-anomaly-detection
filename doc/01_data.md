@@ -37,8 +37,8 @@ Each category has one compressed `.gz` file for every filename date listed below
 
 | Directory | raw logs dates | Files per category | Total files |
 |---|---|---:|---:|
-| `nginx_history_logs/` | Oct 4-19, Oct 28-Nov 5, and Nov 28-Dec 4, 2026 | 32 | 96 |
-| `nginx_test_logs/` | Dec 5-6, 2026 | 2 | 6 |
+| `nginx_history_logs/` | Oct 4-19, Oct 28-Nov 5, and Nov 28-Dec 10, 2026 | 38 | 114 |
+| `nginx_test_logs/` | - | - | - |
 
 The history data has no log files dated **Oct 20-27** or **Nov 6-27, 2026**. These are collection gaps, not dates with zero traffic. The test data is stored separately and should not be added to the training set when it is being used for final evaluation.
 
