@@ -52,7 +52,7 @@ LSST service is enabled, `.env.lsst`.
 | Variable | Default | Purpose |
 |---|---|---|
 | `AE_MODEL_PATH` | ZTF: `artifacts/ae/ztf`; LSST: `artifacts/ae/lsst` | Path to the trained Autoencoder and scaler inside the image. |
-| `ANOMALY_THRESHOLD` | ZTF: select one threshold from `[0.1043, 0.5929]`; LSST: set after training | Reconstruction error threshold used for anomaly detection. |
+| `ANOMALY_THRESHOLD` | ZTF: select one threshold from `[0.1208, 0.5242, 1.8658]` (Q_eval, Q-95, Q-97); LSST: set after training | Reconstruction error threshold used for anomaly detection. |
 | `API_TOKEN` | Required | Shared secret used to authenticate client requests. Replace the example value with a strong secret. |
 | `SLACK_WEBHOOK_URL` | Optional | Slack webhook URL used for anomaly notifications. |
 
@@ -169,7 +169,7 @@ For the example request above, the API returns the following response:
   "window_start": "2026-11-03T13:15:00Z",
   "window_end": "2026-11-03T13:20:00Z",
   "reconstruction_error": 0.03167640499672337,
-  "threshold": 0.5929,
+  "threshold": 1.8658,
   "is_anomaly": false,
   "severity": "None",
   "alert_status": "not_an_anomaly",
@@ -185,9 +185,9 @@ In this example, the reconstruction error is:
 
 It is lower than the configured anomaly threshold:
 
-`0.3608`
+`1.8658`
 
-In this case, it is not an anomaly, because the reconstruction error is 0.031, which does not exceed the established threshold (0.5929); therefore, no alert is sent. Therefore, the window is classified as **normal** (`is_anomaly: false`).
+In this case, it is not an anomaly, because the reconstruction error is 0.031, which does not exceed the established threshold (1.8658); therefore, no alert is sent. Therefore, the window is classified as **normal** (`is_anomaly: false`).
 
 As no anomaly is detected:
 
