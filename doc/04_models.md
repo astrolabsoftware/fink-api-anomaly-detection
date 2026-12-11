@@ -1,8 +1,7 @@
-# Machine/deep-learning models for anomaly detection
-
-This document describes candidate machine-learning models to compare with the statistical baselines in [03_baselines.md](./03_baselines.md).
-
+# Machine/deep-learning models
+This document describes candidate machine-learning models to compare with the  baselines in [03_baselines.md](./03_baselines.md).
 ---
+# for anomaly detection
 
 ## 1. Isolation Forest - ML algorithm
 
@@ -185,7 +184,90 @@ Autoencoders are deep learning models, making **Keras and PyTorch** the industry
 
 ---
 
-# References 
+## For forecasting
+
+## 1. HistGradientBoostingRegressor (HGB) - ML algorithm
+
+HistGradientBoostingRegressor (HGB) is a gradient boosting algorithm based on decision trees, designed for regression tasks. It builds an ensemble of trees sequentially, with each new tree improving the predictions made by the previous ones.
+
+It is a candidate for multivariate time-series forecasting in this project, where the objective is to predict future values of `anomaly_score`, `cpu_rate`, and `ram_rate`.
+
+### Principle
+
+Gradient boosting builds an ensemble of decision trees sequentially. At each iteration, a new tree is trained to correct the residual errors of the existing ensemble. HistGradientBoostingRegressor uses histogram-based binning to group continuous feature values into discrete intervals. This makes training more efficient, particularly on larger datasets.
+
+The final prediction is obtained by combining the contributions of all the trees.
+
+Unlike traditional time-series models, HGB does not explicitly model temporal dependencies. These must be provided through input features, such as lagged observations and time-related features.
+
+### Proposed application to this project
+
+The forecasting task is formulated as a multivariate, multi-horizon regression problem, we can: 
+
+- Use the current and lagged observations of `anomaly_score`, `cpu_rate`, and `ram_rate` as input features Include temporal features such as `hour_t` and `day_of_week_t`.
+- Predict the 3 metrics at +5, +10, and +15 minutes.
+- Train 3 independent HGB-based models, one for each forecasting horizon.
+- Each model predicts the 3 metrics for its corresponding horizon.
+
+The proposed architecture is:
+
+| Model | Input | Output |
+|---|---|---|
+| HGB +5 min | Features at time `t` | 3 metrics at `t+5` |
+| HGB +10 min | Features at time `t` | 3 metrics at `t+10` |
+| HGB +15 min | Features at time `t` | 3 metrics at `t+15` |
+
+for multi-output-predictions we can use `MultiOutputRegressor` (from sklearn) to handle the 3 output metrics for each horizon. This wrapper under the hood fits one independent HGB estimator per target metric. Consequently, the architecture contains 3 forecasting models and 9 HGB estimators in total.
+
+### Parameters to evaluate
+
+Record the selected values and rationale for:
+
+- **`max_iter`:** maximum number of boosting iterations (nb of trees).
+- **`learning_rate`:** contribution of each tree to the final prediction. Lower values generally require more iterations.
+- **`max_leaf_nodes`:** maximum number of leaves per tree, controlling tree complexity.
+- **`max_depth`:** maximum depth of each tree, if specified.
+- **`min_samples_leaf`:** minimum number of samples required in each leaf.
+- **`l2_regularization`:** regularization parameter to reduce overfitting.
+- **`random_state`:** fixed seed for reproducibility.
+
+Hyperparameters should be selected using the chronological training and validation periods, without using the test period.
+
+### Strengths and limitations
+
+**Potential strengths**
+
+- Captures nonlinear relationships between input features and future values.
+- Handles numerical tabular data without requiring feature standardization.
+- Can learn interactions between current and lagged metrics.
+- Relatively efficient to train compared with many deep learning architectures.
+- Supports multi-output regression through `MultiOutputRegressor`.
+
+**Limitations**
+
+- Does not explicitly model temporal order or seasonality; these must be represented through engineered features (ex. `hour_t`, `day_of_week_t` already available in our dataset).
+- Cannot naturally extrapolate trends beyond patterns observed during training.
+- Performance depends on feature engineering and hyperparameter selection.
+- `MultiOutputRegressor` trains independent estimators for each target and does not explicitly learn dependencies between the three output metrics.
+- May overfit when model complexity is too high relative to the available training data.
+
+### Evaluation protocol
+
+for eval we can use the chronological train/test split defined in the forecasting baseline evaluation notebook, then we can : 
+
+- Train the three HGB models independently, one for each forecasting horizon.
+- Evaluate the final selected models on the test period.
+- Compare predictions against the selected baseline using the same timestamps and target values.
+- Report MAE separately for each metric and forecasting horizon.
+- For `anomaly_score`, also report Anomaly Event Recall and False Alarm Ratio, using the same event definition as the baseline evaluation.
+
+The objective is to determine whether HGB provides a measurable improvement over the best baseline and which forecasting horizons offer the most reliable predictions.
+
+---
+
+# References
+
+## Anomaly detection : 
 
 1. Isolation Forest (scikit-learn): [documentation](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.IsolationForest.html)
 
@@ -197,3 +279,11 @@ Autoencoders are deep learning models, making **Keras and PyTorch** the industry
    `torch.nn.Linear` layers for the encoder and decoder, and train it with a
    reconstruction loss such as `torch.nn.MSELoss`: [PyTorch `torch.nn`
    documentation](https://pytorch.org/docs/stable/nn.html).
+
+## Forecasting : 
+
+1. **HistGradientBoostingRegressor (scikit-learn):** [Official documentation](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.HistGradientBoostingRegressor.html).
+
+2. **MultiOutputRegressor (scikit-learn):** [Official documentation](https://scikit-learn.org/stable/modules/generated/sklearn.multioutput.MultiOutputRegressor.html).
+
+3. **Ensemble methods – Gradient Boosting (scikit-learn):** [User Guide](https://scikit-learn.org/stable/modules/ensemble.html#histogram-based-gradient-boosting).

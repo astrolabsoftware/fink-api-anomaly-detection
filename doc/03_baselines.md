@@ -1,6 +1,11 @@
-# Statistical baselines for anomaly detection
+# Baselines for Fink API Anomaly Detection and Forecasting
 
-## 1. Objective
+**Here (in Section 1) we detail Statistical baselines for anomaly detection problem, and further down (in Section 2), we will detail baselines for the outage forecasting problem.**
+
+---
+# 1. Statistical baselines for anomaly detection
+
+## 1.1 Objective
 
 We define 4 baseline methods to evaluate future anomaly detectors on Nginx logs. We will try to implement all these baselines with dedicated code. Each baseline is simple, reproducible, and independent of the detection model that will be studied later (whether or not it outperforms these baselines). The objective is therefore to measure whether a more elaborate method detects unusual behavior better than explainable statistical references. In the absence of incident/anomaly labels, the results describe the ability to detect atypical observations/outliers. The different baselines are:
 
@@ -11,9 +16,9 @@ We define 4 baseline methods to evaluate future anomaly detectors on Nginx logs.
 | B3 | Robust Z-score based on the median and MAD | Univariate, robust |
 | B4 | Conditional temporal reference | Univariate, temporal context |
 
-## 2. Baseline conventions
+## 1.2. Baseline conventions
 
-### 2.1 Input
+### 1.2.1 Input
 
 Each baseline receives a temporal feature table built by the `03_feature_engineering.ipynb` pipeline.
 
@@ -22,7 +27,7 @@ Expected format: a `pandas.DataFrame` containing:
 - a unique `timestamp` column, ordered chronologically;
 - the numeric feature columns used by the method;
 
-### 2.2 Output
+### 1.2.2 Output
 
 Each baseline returns a table aligned with the input timestamps:
 
@@ -32,7 +37,7 @@ Each baseline returns a table aligned with the input timestamps:
 | `anomaly_score` | float | The higher the score, the more atypical the window |
 | `is_anomaly` | bool | Decision after applying the threshold |
 
-### 2.3 Fitting and scoring
+### 1.2.3 Fitting and scoring
 
 Methods that learn a reference follow this conceptual contract:
 
@@ -42,7 +47,7 @@ Methods that learn a reference follow this conceptual contract:
 
 The reference period and the evaluation period must not overlap in the main experiment. Parameters learned on the reference remain fixed during evaluation, unless a separate experiment explicitly studies online adaptation.
 
-## 3. Available features
+## 1.3. Available features
 
 The 23 current (+ Timestamps) features are grouped as follows:
 
@@ -57,7 +62,7 @@ The 23 current (+ Timestamps) features are grouped as follows:
 
 The notebook (03) provides five feature subsets: `baseline` (9 features), `baseline_nginx` (14), `baseline_nginx_geography` (17), `baseline_nginx_geography_endpoints` (20), and `all` (23). B1-B4 use only the features relevant to them.
 
-## 4. Baselines
+## 1.4. Baselines
 
 ### B1 - Operational rules and thresholds
 
@@ -129,14 +134,14 @@ The factor `1.4826` converts the MAD into a robust estimate of the standard devi
 
 **Limitations:** depends on the amount of historical data and may handle special days poorly, such as lasting changes in traffic.
 
-## 5. Evaluation protocol (unsupervised learning)
+## 1.5. Evaluation protocol (unsupervised learning)
 
-### 5.1 Temporal split
+### 1.5.1 Temporal split
 
 1. Split the reference (train) and evaluation (test) chronologically (temporally); do not randomly shuffle the windows.
 2. Fit parameters on the reference only. Do not use the evaluation set to calculate means, medians, covariances, expected rates, or thresholds (avoid leakage).
 
-### 5.2 Metrics to report
+### 1.5.2 Metrics to report
 
 Without incident labels, precision, recall, or F1 cannot be presented as available metrics. At minimum, report:
 
@@ -149,7 +154,7 @@ Without incident labels, precision, recall, or F1 cannot be presented as availab
 - **Computational cost**, if relevant.
 
 
-### 5.3 Evaluation with synthetic perturbations
+### 1.5.3 Evaluation with synthetic perturbations
 
 Create copies of the windows and apply controlled perturbations without modifying the original data. Possible scenarios:
 
@@ -163,10 +168,226 @@ The modified windows are known by construction. Report the proportion detected, 
 
 Preserve the constraints between features as much as possible: `http_5xx_count` must not exceed `request_count`,….
 
-### 5.4 Interpretation
+### 1.5.4 Interpretation
 
 Without labels, the number of detected anomaly windows, response to synthetic perturbations, persistence of alerts, stability, and cost can be compared. These measures alone cannot support the conclusion that a method detects real incidents better. Later validation using known incidents, operational logs, or human review is necessary.
 
-## 6. References
+
+---
+
+# 2. Baselines for Outage Forecasting
+
+## 2.1. Objective
+
+Before evaluating more complex Machine Learning and Deep Learning models, simple forecasting benchmarks must be established. These baselines provide reference performance levels to determine whether more sophisticated models actually improve forecasting accuracy. Any Machine Learning model considered for deployment should demonstrate better performance than these baseline approaches on the validation and test datasets.
+
+## 2.2. Baseline conventions
+
+### 2.2.1. Input
+
+Baselines use the information available at the reference time \(t\). The input consists of three metrics:
+
+- `anomaly_score`
+- `cpu_rate`
+- `ram_rate`
+
+For each metric, 4 observations are available:
+
+- Current value at \(t\).
+- Previous value at \(t-5\).
+- Previous value at \(t-10\).
+- Previous value at \(t-15\).
+
+The input therefore covers the last 15 minutes of observations, including the current measurement.
+
+### 2.2.2. Output
+
+baselines generate forecasts for the 3  metrics at 3 future horizons:
+
+- \(t+5\) minutes.
+- \(t+10\) minutes.
+- \(t+15\) minutes.
+
+Each forecast produces 9 predicted values:
+
+| Horizon | Predicted variables |
+|---|---|
+| +5 min | anomaly_score, cpu_rate, ram_rate |
+| +10 min | anomaly_score, cpu_rate, ram_rate |
+| +15 min | anomaly_score, cpu_rate, ram_rate |
+
+**Important:** baselines generate the same predicted value for a given metric across all 3 forecasting horizons. However, the prediction errors are evaluated separately at each horizon because the actual future (ground-truth) observations may differ.
+
+### 2.2.3. Fitting and prediction
+
+These baselines are deterministic forecasting methods. They do not require model fitting, parameter optimization or a training phase. Predictions are computed directly from the historical observations available at time \(t\). Both methods use the same input observations, prediction horizons and evaluation timestamps to ensure a fair comparison with Machine Learning models.
+
+---
+
+## 2.3. Baselines
+
+### 2.3.1. B1 - Persistence (Naive Forecasting)
+
+The persistence baseline assumes that the metrics will remain unchanged over the forecasting period. The latest available observation at time \(t\) is used as the prediction for all future horizons. Mathematically:
+
+$$
+\hat{y}_{t+h}=y_t
+$$
+
+where:
+
+- $y_t$ represents the observed value at time $t$.
+- $\hat{y}_{t+h}$ represents the predicted value at horizon $h$.
+- $h \in \{5,10,15\}$ minutes.
+
+The same assumption is independently applied to `anomaly_score`, `cpu_rate` and `ram_rate`.
+
+**Example**
+
+If the current measurements are:
+
+| Metric | Value at t | +5 min | +10 min | +15 min |
+|---|---:|---:|---:|---:|
+| anomaly_score | 0.10 | 0.10 | 0.10 | 0.10 |
+| cpu_rate | 0.15 | 0.15 | 0.15 | 0.15 |
+| ram_rate | 0.75 | 0.75 | 0.75 | 0.75 |
+
+**Rationale**
+
+Persistence is a fundamental reference for short-term forecasting, particularly when monitored metrics exhibit temporal stability. A more sophisticated forecasting model should outperform this baseline to demonstrate that it provides additional predictive value.
+
+### 2.3.2. B2 - Moving Average
+
+The moving average baseline predicts future metric values using the arithmetic mean of the 4 most recent observations, including the current observation at time \(t\). It smooths short-term fluctuations and provides a more stable forecast than persistence.
+
+For each  metric:
+
+
+$\hat{y}_{t+h} = \frac{y_t + y_{t-5} + y_{t-10} + y_{t-15}}{4}, \quad h \in \{5,10,15\}$
+
+where:
+
+- $y_t$ is the current observation.
+- $y_{t-5}$, $y_{t-10}$ and $y_{t-15}$ are historical observations.
+- $h \in \{5,10,15\}$ minutes.
+The resulting average is used as the prediction for all three future horizons.
+
+**Example**
+
+Suppose the four most recent CPU measurements are:
+
+| Timestamp | CPU |
+|---|---:|
+| t-15 min | 0.10 |
+| t-10 min | 0.12 |
+| t-5 min | 0.14 |
+| t | 0.18 |
+
+The moving average is:
+
+$\widehat{CPU} = \frac{0.10+0.12+0.14+0.18}{4} = 0.135$
+
+Therefore:
+
+| Metric | +5 min | +10 min | +15 min |
+|---|---:|---:|---:|
+| CPU pred | 0.135 | 0.135 | 0.135 |
+
+The same calculation is independently performed for `anomaly_score` and `ram_rate`.
+
+**Rationale**
+
+The moving average reduces the influence of short-lived fluctuations and provides a simple reference for metrics that evolve relatively smoothly over time. It is particularly relevant for CPU and RAM utilization, where short-term variations may not necessarily indicate a sustained change in resource consumption.
+
+---
+
+## 2.4. Evaluation protocol
+
+### 2.4.1. Evaluation strategy
+
+Since baselines are deterministic forecasting methods that do not require model fitting, they can be evaluated directly on the entire dataset. Their performance is computed over all eligible observations to establish overall reference performance.
+
+For a fair comparison with Machine Learning models, baseline predictions are also evaluated separately on the validation and test periods, using the same chronological split and evaluation timestamps.
+
+**Chronologicall split (Time based split):** For Machine Learning experiments, for example the dataset can chronologically be divided   into:
+
+- Training set: 80%.
+- Test set: 20%.
+
+
+A 15-minute gap (three observations at a 5-minute sampling frequency) is maintained between consecutive partitions to prevent future target values from crossing partition boundaries.
+
+**Important:** The training set is not required to evaluate these baselines. Its performance can nevertheless be reported for descriptive purposes.
+
+### 2.4.2. Evaluation metrics
+
+The primary evaluation metric (for baselines et candidates models) is **Mean Absolute Error (MAE)**. MAE measures the average absolute difference between predicted and observed values:
+
+$$
+MAE =
+\frac{1}{N}
+\sum_{i=1}^{N}
+|y_i-\hat{y}_i|
+$$
+
+where:
+
+- $y_i$ is the observed value (the true value).
+- $\hat{y}_i$ is the predicted value.
+- $N$ is the number of evaluated observations.
+
+MAE is initially selected because it is easy to interpret and expresses the average forecasting error in the original scale of each metric. Although both baselines generate the same predicted value for a given metric across all three forecasting horizons, their errors are evaluated separately at +5, +10 and +15 minutes. This distinction is important because actual future values may evolve differently over time, resulting in different forecasting errors for each horizon.
+
+Performance is therefore reported separately for each monitored metric and forecasting horizon.
+
+
+**Example (metric : cpu):** The same evaluation is performed for `anomaly_score` and `ram_rate`: 
+
+| Baseline | Eval period | Horizon | Metric | MAE |
+|---|---|---|---|---:|
+| Persistence | Train| +5 min | CPU | ... |
+| Persistence | Train | +10 min | CPU | ... |
+| Persistence | Train | +15 min | CPU | ... |
+| Moving Average | Train | +5 min | CPU | ... |
+| Moving Average | Train | +10 min | CPU | ... |
+| Moving Average | Train | +15 min | CPU | ... |
+| Persistence | Test | +5 min | CPU | ... |
+| Persistence | Test | +10 min | CPU | ... |
+| Persistence | Test | +15 min | CPU | ... |
+| Moving Average | Test | +5 min | CPU | ... |
+| Moving Average | Test | +10 min | CPU | ... |
+| Moving Average | Test | +15 min | CPU | ... |
+
+**Note:** The baselines are evaluated separately on the Train and Test periods to ensure a fair comparison with future Machine Learning models, which will follow the same data split. However, since these baselines are deterministic methods that do not require any training or parameter fitting, their evaluation could technically be performed on the entire dataset (Train + Test). The Train/Test separation is therefore maintained solely for consistency in the comparison.
+
+**Additional consideration – Anomaly Score**
+
+Since anomaly scores are expected to remain close to 0 for most observations, MAE alone may not adequately capture a model ability to anticipate anomaly peaks. Therefore, additional evaluation metrics should be considered:
+
+- **Anomaly event recall:** measures the proportion of actual anomaly events correctly predicted by the model.
+- **False alarm rate:** measures the proportion of predicted anomaly events that do not correspond to actual anomalies (i.e., the predicted `anomaly_score` > 0, while the actual `anomaly_score` = 0).
+
+These metrics provide a better understanding of the model's ability to anticipate anomalies while limiting false alarms.
+
+### 2.4.3. Comparison with Machine Learning models
+
+The baselines serve as reference benchmarks for evaluating more sophisticated forecasting approaches.
+
+Machine Learning models are trained on the training set, evaluated on the independent test set.
+
+For a fair comparison:
+
+- The same input features must be used.
+- The same forecasting horizons must be considered.
+- The same evaluation timestamps must be retained.
+- MAE must be calculated separately for each metric and horizon.
+
+A Machine Learning model is considered useful when it consistently improves upon the baseline performance, particularly on the test periods.
+
+
+---
+
+
+## References
 
 - NIST/SEMATECH, *e-Handbook of Statistical Methods*, “Detection of Outliers”: https://www.itl.nist.gov/div898/handbook/eda/section3/eda35h.htm

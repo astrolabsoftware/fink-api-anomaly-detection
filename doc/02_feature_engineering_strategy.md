@@ -1,5 +1,8 @@
 # Feature Engineering Strategy for Fink API Anomaly Detection and Forecasting
 
+**Here (in Section 1) we detail the feature engineering strategy for the anomaly detection problem, and further down (in Section 2), we will detail the feature engineering strategy for the outage forecasting problem.**
+
+# 1. Anomaly Detection Problem 
 ## Objective
 
 Based on the exploratory data analysis conducted in [`02_log_parsing_preprocessing_exploration.ipynb`](../notebooks/02_log_parsing_preprocessing_exploration.ipynb) and the review of existing research on web logs, anomaly detection, and failure prediction, the main principle is to **transform raw logs (now carefully stored in DataFrames) into a temporal representation of API behaviour rather than feeding raw log entries directly into a model**.
@@ -100,7 +103,7 @@ These features describe server side errors independently of HTTP response codes.
 |---|---|
 | `endpoint_api_count` | Number of requests to `/api/v1/*` |
 | `endpoint_unrecognized_count` | Number of requests to endpoints outside `/api/v1/*` |
-| `unique_endpoint_count` | Number of distinct endpoints requested during the window |
+| `unique_endpoint_count` | Number of distinct endpoinici dans la section 1 on details la strategie featres enge pour le probleme de detction d'anbomalie et un peu en bas (section 2) on detaillera la ts requested during the window |
 
 These features help distinguish normal API traffic from requests to unexpected or less common paths, which may indicate unusual activity or automated probing.
 
@@ -232,7 +235,71 @@ Possible indicators include:
 
 These features can be useful for detecting deviations from recent behaviour. However, **all historical reference values must be calculated using past observations only**, without incorporating future data.
 
+---
 
+# 2. Outage Forecasting Problem
+
+## From an Unlabelled Problem to Forecastable Signals
+
+In an unlabelled data, the nginx log and system-metric datasets do not tell us when an outage occurred. Without confirmed outage timestamps, we cannot directly train a model to predict labelled failures.
+
+Instead, we can build a time-series dataset from two signals that are available: the anomaly detector applied to Nginx logs, and CPU and RAM metrics collected from the API server in 5-minute intervals. The anomaly score describes the observed Nginx behaviour, including whether it appears anomalous and the degree of anomaly represented by the detector (anomaly) score. The CPU and RAM metrics describe the state of the server hosting the API.
+
+A forecasting model can learn to recognize patterns in these observed signals and predict their values ​​over future time horizons. Such forecasts could serve as the basis for threshold-based alerts for instance, to draw attention to a potentially concerning situation in the coming minutes. These should be interpreted as forecasts regarding anomalies or infrastructure signals (such as CPU or RAM usage) rather than as direct predictions of a failure; an anomaly or a specific level of CPU/RAM load does not necessarily mean a failure will occur, but it serves as a strong indicator that allows for intervention to prevent one.
+
+## Forecasting Formulation
+
+We will experiment with models that will make predictions for three different prediction horizons : 
+
+| Horizon | Targets |
+|---|---|
+| `t+5 minutes` | `anomaly_score_t+5`, `cpu_rate_t+5`, `ram_rate_t+5` |
+| `t+10 minutes` | `anomaly_score_t+10`, `cpu_rate_t+10`, `ram_rate_t+10` |
+| `t+15 minutes` | `anomaly_score_t+15`, `cpu_rate_t+15`, `ram_rate_t+15` |
+
+This is a **multivariate, multi-step forecasting** problem: multiple related variables are predicted at multiple future time steps.
+
+### Input Features (`X`)
+
+Each training example uses 14 features from the current and previous observations:
+
+| Type | Features |
+|---|---|
+| Temporal |`timestamp_t`, `hour_t`, `day_of_week_t` |
+| Current values | `anomaly_score_t`, `cpu_rate_t`, `ram_rate_t` |
+| Lag -5 min | `anomaly_score_t-5`, `cpu_rate_t-5`, `ram_rate_t-5` |
+| Lag -10 min | `anomaly_score_t-10`, `cpu_rate_t-10`, `ram_rate_t-10` |
+| Lag -15 min | `anomaly_score_t-15`, `cpu_rate_t-15`, `ram_rate_t-15` |
+
+we keep `timestamp_t` to identify and order observations, but we dont use it directly as a numeric model feature.
+
+### Target Variables (`Y`)
+
+The 9 targets are the three variables at each future horizon:
+
+| Horizon | Targets |
+|---|---|
+| `t+5 minutes` | `anomaly_score_t+5`, `cpu_rate_t+5`, `ram_rate_t+5` |
+| `t+10 minutes` | `anomaly_score_t+10`, `cpu_rate_t+10`, `ram_rate_t+10` |
+| `t+15 minutes` | `anomaly_score_t+15`, `cpu_rate_t+15`, `ram_rate_t+15` |
+
+Each row is one supervised training example:
+
+$$
+X_t \longrightarrow
+\begin{bmatrix}
+Y_{t+5} & Y_{t+10} & Y_{t+15}
+\end{bmatrix}
+$$
+
+The future values are targets during training, never input features. At prediction time, the model uses only information available at time `t`  (such as `X`) to forecast the 3 future horizons.
+
+### Feature dataset
+
+It is constructed following the collection of nginx logs and metrics (CPU/RAM) and the application of a feature engineering strategy; it is saved as `data/*/outage_forecasting/forecasting_features_target_dataset.csv`.It serves as the input (for training/testing) for a candidate forecasting model.
+
+
+---
 
 # References
 

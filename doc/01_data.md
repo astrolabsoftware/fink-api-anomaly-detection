@@ -1,6 +1,6 @@
 # Data
 
-The ZTF dataset contains Nginx access, error, and geo logs. This inventory reflects the files currently present under `data/ztf/`; filename dates describe the log files and should not be used as a substitute for parsing event timestamps.
+The ZTF dataset contains Nginx access, error, and geo logs ; it also contains Hystory system metrics (from ztf.api server) . This inventory reflects the files currently present under `data/ztf/`; 
 
 > **The LSST dataset is not yet available**
 
@@ -10,7 +10,7 @@ The raw logs are excluded from git through the project `.gitignore` file and are
 
 ---
 
-## Dataset Structure
+## Nginx log Dataset
 
 Both `nginx_history_logs/` and `nginx_test_logs/` are organized into three categories:
 
@@ -42,9 +42,8 @@ Each category has one compressed `.gz` file for every filename date listed below
 
 The history data has no log files dated **Oct 20-27** or **Nov 6-27, 2026**. These are collection gaps, not dates with zero traffic. The test data is stored separately and should not be added to the training set when it is being used for final evaluation.
 
----
 
-## Potentially Useful Information
+### Potentially Useful Information
 
 Depending on the actual log formats, the data provide information about:
 
@@ -58,9 +57,24 @@ The access, geo, and error logs use different formats and timestamp representati
 
 ---
 
-## Future Data Sources
+## System Metrics Dataset
 
-Flask application logs may be integrated in a later stage. Also, if needed, additional infrastructure metrics such as CPU usage, memory consumption could help explain degradation and outages that cannot be identified reliably from Nginx logs alone.
+ZTF system metrics are collected from Prometheus to provide infrastructure signals for the outage-forecasting work. The history metrics dataset  is stored in CSV files are stored under `data/ztf/sys_metrics_history/`.
+
+CPU and RAM metrics are collected directly from the ZTF API server (via Prometheus) over a 30-day period. Both metrics are aggregated into average values over consecutive 5-minute windows, with timestamps aligned to UTC 5-minute boundaries. The dataset contains timestamps for which both CPU and RAM measurements are available.
+
+| CSV column | Meaning | Unit / sampling |
+|---|---|---|
+| `timestamp` | UTC time of the metric sample | ISO 8601 timestamp; one sample per 5-minute step |
+| `cpu_rate` | CPU usage averaged over the preceding 5 minutes | Percent |
+| `ram_rate` | RAM usage averaged over the preceding 5 minutes | Percent |
+
+Example:
+
+```csv
+timestamp,cpu_rate,ram_rate
+2026-11-24T00:05:00+00:00,8.3697,76.2922
+```
 
 --- 
 
