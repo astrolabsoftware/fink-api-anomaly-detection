@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from .common import build_time_grid
+from .common import build_time_grid, WINDOW_SIZE
 from .access_features import build_access_features
 from .error_features import ERROR_FEATURES, build_error_features
 from .geo_features import GEO_FEATURES, build_geo_features
@@ -37,9 +37,10 @@ FEATURE_SUBSETS = {
 def build_temporal_features(access_df: pd.DataFrame, geo_df: pd.DataFrame, errors_df: pd.DataFrame) -> pd.DataFrame:
     """Build one row per WINDOW_SIZE interval from the three independent log sources.
 
-    The returned frame contains ``timestamp`` and 23 numeric features. The
-    complete grid spans the earliest through latest timestamp found in any
-    non-empty source.
+    The returned frame contains ``timestamp`` and 23 numeric features.
+    Build features for windows observed in at least one log source.    
+    Windows with no logs in any source are omitted. Deltas are computed only
+    between timestamps exactly WINDOW_SIZE apart; otherwise they are zero.
     """
     access_features = build_access_features(access_df)
     geo_features = build_geo_features(geo_df)
@@ -60,9 +61,20 @@ def build_temporal_features(access_df: pd.DataFrame, geo_df: pd.DataFrame, error
     result[count_features] = result[count_features].fillna(0).astype("int64")
     result[rate_features] = result[rate_features].fillna(0.0)
 
-    result["request_count_delta"] = result["request_count"].diff().fillna(0)
-    result["http_5xx_rate_delta"] = result["http_5xx_rate"].diff().fillna(0)
-    result["nginx_error_count_delta"] = result["nginx_error_count"].diff().fillna(0)
+
+    consecutive_windows = result["timestamp"].diff().eq(pd.Timedelta(WINDOW_SIZE))
+
+    for feature, delta_feature in (
+        ("request_count", "request_count_delta"),
+        ("http_5xx_rate", "http_5xx_rate_delta"),
+        ("nginx_error_count", "nginx_error_count_delta"),
+    ):
+        result[delta_feature] = (
+            result[feature]
+            .diff()
+            .where(consecutive_windows, 0)
+            .fillna(0)
+        )
 
     return result[["timestamp", *ALL_FEATURES]]
 

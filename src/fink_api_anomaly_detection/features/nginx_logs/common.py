@@ -32,7 +32,7 @@ def prepare_windowed_dataframe(dataframe: pd.DataFrame,required_columns: Iterabl
 
 
 def build_time_grid(*dataframes: pd.DataFrame) -> pd.DataFrame:
-    """Build a complete UTC WINDOW_SIZE grid spanning all supplied log sources"""
+    """Return the sorted union of observed UTC windows across log sources."""
     windowed = [
         prepare_windowed_dataframe(dataframe, required_columns=())
         for dataframe in dataframes
@@ -43,12 +43,13 @@ def build_time_grid(*dataframes: pd.DataFrame) -> pd.DataFrame:
             {"timestamp": pd.Series([], dtype="datetime64[ns, UTC]")}
         )
 
-    start = min(dataframe["timestamp"].min() for dataframe in windowed)
-    end = max(dataframe["timestamp"].max() for dataframe in windowed)
-    return pd.DataFrame(
-        {"timestamp": pd.date_range(start=start, end=end, freq=WINDOW_SIZE)}
+    timestamps = (
+        pd.concat([frame["timestamp"] for frame in windowed], ignore_index=True)
+        .drop_duplicates()
+        .sort_values()
+        .reset_index(drop=True)
     )
-
+    return pd.DataFrame({"timestamp": timestamps})
 
 def empty_aggregate(columns: Iterable[str]) -> pd.DataFrame:
     """Create a correctly shaped empty aggregation result."""
