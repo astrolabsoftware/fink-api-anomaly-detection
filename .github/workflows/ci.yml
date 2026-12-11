@@ -10,7 +10,7 @@ on:
       - 'Dockerfile.api'
       - '.dockerignore'
       - '.env.*.example'
-      - 'src/fink-api-anomaly-detection/**'
+      - 'src/fink_api_anomaly_detection/**'
       - 'artifacts/**'
       - 'requirements.api.txt'
       - '.github/workflows/ci.yml'

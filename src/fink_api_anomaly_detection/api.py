@@ -482,7 +482,7 @@ class InferenceService:
     def from_environment(cls) -> InferenceService:
         package_root = Path(__file__).resolve().parents[2]
         model_path = Path(os.getenv("AE_MODEL_PATH", package_root / "artifacts" / "ae" / "ztf"))
-        threshold = float(os.getenv("ANOMALY_THRESHOLD", "0.5929"))
+        threshold = float(os.getenv("ANOMALY_THRESHOLD", "1.8658")) # By default use Q97 = 1.8658 
         autoencoder = Autoencoder.load(model_path)
 
         return cls(autoencoder=autoencoder,threshold=threshold,slack_webhook_url=os.getenv("SLACK_WEBHOOK_URL"))
@@ -607,7 +607,7 @@ def create_app( service: InferenceService | None = None, api_token: str | None =
 
     application = FastAPI(
         title="API Fink - Nginx Log Anomaly Detection API (via Autoencoder)",
-        version="1.0.0",
+        version="2.0.0",
         root_path=os.getenv("API_ROOT_PATH", ""),
         lifespan=lifespan,
     )
